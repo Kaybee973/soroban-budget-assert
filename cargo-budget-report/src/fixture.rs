@@ -89,6 +89,63 @@ mod tests {
     }
 
     #[test]
+    fn new_boundary_pins_version_and_empty_entries_on_the_wire() {
+        let fixture = FixtureFile::new();
+        assert_eq!(fixture.fixture_version, FIXTURE_VERSION);
+        assert_eq!(fixture.entries.len(), 0);
+        assert_eq!(
+            serde_json::to_value(&fixture).unwrap(),
+            json!({ "fixture_version": FIXTURE_VERSION, "entries": {} })
+        );
+    }
+
+    #[test]
+    fn new_with_representative_entries_keeps_version_and_contents() {
+        let mut fixture = FixtureFile::new();
+        fixture.entries.insert(
+            "invoke:abc".to_string(),
+            json!({ "status": "SUCCESS", "fuel_consumed": 42 }),
+        );
+
+        assert_eq!(fixture.fixture_version, FIXTURE_VERSION);
+        assert_eq!(fixture.entries.len(), 1);
+        assert_eq!(fixture.entries["invoke:abc"]["status"], "SUCCESS");
+    }
+
+    #[test]
+    fn load_empty_missing_path_errors_instead_of_returning_a_cold_cache() {
+        let err = FixtureFile::load(Path::new("")).unwrap_err();
+        let message = err.to_string();
+        assert!(
+            message.contains("Failed to read fixture file"),
+            "got: {err:#}"
+        );
+    }
+
+    #[test]
+    fn load_representative_file_returns_version_and_entries() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("fixture.json");
+        std::fs::write(
+            &path,
+            r#"{
+                "fixture_version": 1,
+                "entries": {
+                    "invoke:abc": { "status": "SUCCESS" },
+                    "deploy:def": "contract-id"
+                }
+            }"#,
+        )
+        .unwrap();
+
+        let fixture = FixtureFile::load(&path).unwrap();
+        assert_eq!(fixture.fixture_version, FIXTURE_VERSION);
+        assert_eq!(fixture.entries.len(), 2);
+        assert_eq!(fixture.entries["invoke:abc"]["status"], "SUCCESS");
+        assert_eq!(fixture.entries["deploy:def"], "contract-id");
+    }
+
+    #[test]
     fn on_disk_version_is_pinned() {
         // Bumping `FIXTURE_VERSION` invalidates every recorded fixture, so it
         // is a deliberate decision that should update this assertion too.

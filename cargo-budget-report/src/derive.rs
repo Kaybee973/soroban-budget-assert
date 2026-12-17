@@ -655,6 +655,61 @@ mod tests {
     }
 
     #[test]
+    fn margin_new_zero_boundary_is_rejected_and_one_is_the_minimum() {
+        let err = Margin::new(0.0, 0.0, 0.0, 0.0).unwrap_err().to_string();
+        assert!(err.contains("margin.cpu must be >= 1.0"), "got: {err}");
+
+        let minimum = Margin::new(1.0, 1.0, 1.0, 1.0).unwrap();
+        assert_eq!(
+            minimum,
+            Margin {
+                cpu: 1.0,
+                memory: 1.0,
+                read: 1.0,
+                write: 1.0,
+            }
+        );
+    }
+
+    #[test]
+    fn margin_new_preserves_representative_non_boundary_input() {
+        let m = Margin::new(1.25, 1.50, 1.75, 2.00).unwrap();
+        assert_eq!(
+            m,
+            Margin {
+                cpu: 1.25,
+                memory: 1.50,
+                read: 1.75,
+                write: 2.00,
+            }
+        );
+    }
+
+    #[test]
+    fn margin_only_zero_boundary_carries_margin_with_no_scenarios() {
+        let zero = Margin {
+            cpu: 0.0,
+            memory: 0.0,
+            read: 0.0,
+            write: 0.0,
+        };
+        let config = DerivationConfig::margin_only(zero);
+
+        assert_eq!(config.margin, zero);
+        assert!(config.scenarios.is_empty());
+        assert_eq!(config.scenarios.len(), 0);
+    }
+
+    #[test]
+    fn margin_only_representative_margin_carries_no_scenarios() {
+        let m = margin();
+        let config = DerivationConfig::margin_only(m);
+
+        assert_eq!(config.margin, m);
+        assert!(config.scenarios.is_empty());
+    }
+
+    #[test]
     fn margin_rejects_non_finite() {
         let err = Margin::new(f64::NAN, 1.0, 1.0, 1.0)
             .unwrap_err()
